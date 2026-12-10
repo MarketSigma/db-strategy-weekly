@@ -1,12 +1,13 @@
-name: DB Strategy Weekly - Draft Only
+name: DB Strategy Daily - Draft Only
 
 on:
   schedule:
-    - cron: "0 4 * * 3" # Wednesday 07:00 Qatar
+    - cron: "0 4 * * *" # Daily 07:00 Qatar
   workflow_dispatch:
 
 jobs:
   draft:
+    if: github.run_attempt == 1
     runs-on: ubuntu-latest
 
     steps:
@@ -21,12 +22,13 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Generate 6 full draft articles from news + Supabase metrics
+      - name: Generate 3 full draft articles from news + Supabase metrics
         env:
           SUPABASE_URL: ${{ secrets.DB_STRATEGY_WEEKLY_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DB_STRATEGY_WEEKLY_SUPABASE_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_MODEL: claude-sonnet-5
+          APPROVAL_SIGNING_KEY: ${{ secrets.APPROVAL_SIGNING_KEY }}
           APPROVAL_WEBHOOK_URL: ${{ secrets.APPROVAL_WEBHOOK_URL }}
           DB_LOGO_URL: ${{ secrets.DB_LOGO_URL }}
         run: |
@@ -35,18 +37,7 @@ jobs:
       - name: Confirm draft files exist
         run: |
           ls -la
-          cat drafts.json
-
-      - name: Email full draft articles to approver only
-        env:
-          DB_STRATEGY_WEEKLY_RESEND_API_KEY: ${{ secrets.DB_STRATEGY_WEEKLY_RESEND_API_KEY }}
-          DB_STRATEGY_WEEKLY_EMAIL_FROM: ${{ secrets.DB_STRATEGY_WEEKLY_EMAIL_FROM }}
-          DB_STRATEGY_WEEKLY_APPROVER_EMAIL: ${{ secrets.DB_STRATEGY_WEEKLY_APPROVER_EMAIL }}
-          DB_STRATEGY_WEEKLY_FINAL_EMAIL_TO: ""
-          DB_STRATEGY_WEEKLY_EMAIL_SUBJECT: Approval Required — DB Strategy Weekly
-          DB_LOGO_URL: ${{ secrets.DB_LOGO_URL }}
-        run: |
-          python send_email.py drafts.html
+          test -s drafts.json
 
       - name: Upload draft artifacts
         uses: actions/upload-artifact@v4
@@ -58,8 +49,20 @@ jobs:
             strategy_weekly_option_1.html
             strategy_weekly_option_2.html
             strategy_weekly_option_3.html
-            strategy_weekly_option_4.html
-            strategy_weekly_option_5.html
-            strategy_weekly_option_6.html
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Email full draft articles to manager and backup
+        env:
+          DB_STRATEGY_WEEKLY_RESEND_API_KEY: ${{ secrets.DB_STRATEGY_WEEKLY_RESEND_API_KEY }}
+          DB_STRATEGY_WEEKLY_EMAIL_FROM: ${{ secrets.DB_STRATEGY_WEEKLY_EMAIL_FROM }}
+          DB_STRATEGY_WEEKLY_APPROVER_EMAIL: ${{ secrets.DB_STRATEGY_WEEKLY_APPROVER_EMAIL }}
+          DB_STRATEGY_BACKUP_EMAIL: ${{ secrets.DB_STRATEGY_BACKUP_EMAIL }}
+          DB_STRATEGY_WEEKLY_FINAL_EMAIL_TO: ""
+          DB_STRATEGY_WEEKLY_EMAIL_SUBJECT: Approval Required — DB Strategy Daily
+          DB_LOGO_URL: ${{ secrets.DB_LOGO_URL }}
+        run: |
+          python send_email.py drafts.html
+
 
     
