@@ -19,7 +19,7 @@ def main():
         raise SystemExit('Invalid or expired approval')
     records = json.loads(Path('approved/drafts.json').read_text())
     filename = f'strategy_weekly_option_{topic}.html'
-    if len(records)!=3 or not any(str(r['topic_id'])==topic and r['html_file']==filename for r in records):
+    if not 1 <= len(records) <= 3 or not any(str(r['topic_id'])==topic and r['html_file']==filename for r in records):
         raise SystemExit('Invalid draft manifest')
     article = Path('approved',filename)
     if not article.is_file() or not article.stat().st_size:
