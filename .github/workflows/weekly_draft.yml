@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Generate 3 full draft articles from news + Supabase metrics
+      - name: Generate up to 3 full draft articles from news + Supabase metrics
         env:
           SUPABASE_URL: ${{ secrets.DB_STRATEGY_WEEKLY_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DB_STRATEGY_WEEKLY_SUPABASE_KEY }}
@@ -46,9 +46,7 @@ jobs:
           path: |
             drafts.html
             drafts.json
-            strategy_weekly_option_1.html
-            strategy_weekly_option_2.html
-            strategy_weekly_option_3.html
+            strategy_weekly_option_*.html
           if-no-files-found: error
           retention-days: 7
 
