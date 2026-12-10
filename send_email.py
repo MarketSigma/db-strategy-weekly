@@ -4,6 +4,7 @@ import os
 import sys
 from datetime import date
 import resend
+from daily_approval import qatar_day
 
 
 def build_subject():
@@ -12,7 +13,7 @@ def build_subject():
         "DB Strategy Weekly Opportunities & Risks"
     ).strip()
 
-    today = f"{date.today():%d %B %Y}"
+    today = f"{date.fromisoformat(qatar_day()):%d %B %Y}"
 
     if "{date}" in base_subject:
         return base_subject.replace("{date}", today).strip()
@@ -101,13 +102,16 @@ def main():
         if inline_attachments:
             params["attachments"] = inline_attachments
 
-        resend.Emails.send(params)
+        result = resend.Emails.send(params)
+        if not isinstance(result, dict) or not result.get("id"):
+            raise RuntimeError("Resend did not return a message ID")
 
         print(f"Sent final article '{subject}'")
         print(f"To: {to_recipients}")
         print(f"BCC: {bcc_recipients}")
 
     elif approver:
+        cc = remove_overlap(split_emails(os.environ.get("DB_STRATEGY_BACKUP_EMAIL", "")), approver)
         params = {
             "from": sender,
             "to": approver,
@@ -117,7 +121,11 @@ def main():
         if inline_attachments:
             params["attachments"] = inline_attachments
 
-        resend.Emails.send(params)
+        if cc:
+            params["cc"] = cc
+        result = resend.Emails.send(params)
+        if not isinstance(result, dict) or not result.get("id"):
+            raise RuntimeError("Resend did not return a message ID")
 
         print(f"Sent draft approval '{subject}' to approver only")
 
@@ -129,5 +137,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    
 
     
