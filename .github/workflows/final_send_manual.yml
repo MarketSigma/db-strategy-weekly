@@ -1,71 +1,52 @@
-name: DB Strategy Weekly - Final Send Manual
-
+name: DB Strategy Daily - Approved Send
 on:
   workflow_dispatch:
     inputs:
-      topic_id:
-        description: "Approved topic id"
+      run_id:
         required: true
-        default: "1"
-
+        type: string
+      topic_id:
+        required: true
+        type: string
+      day:
+        required: true
+        type: string
+      token:
+        required: true
+        type: string
 permissions:
   contents: read
   actions: read
-
 jobs:
   final-send:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      - name: Download latest draft artifacts
-        uses: dawidd6/action-download-artifact@v6
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
         with:
-          workflow: weekly_draft.yml
           name: db-strategy-weekly-drafts
-          path: .
-
-      - name: Confirm draft files exist
-        run: |
-          ls -la
-          cat drafts.json
-
-      - name: Generate final article
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: approved
+      - name: Validate, lock and send exact approved HTML
         env:
-          TOPIC_ID: ${{ github.event.inputs.topic_id }}
+          DRAFT_RUN_ID: ${{ inputs.run_id }}
+          TOPIC_ID: ${{ inputs.topic_id }}
+          BRIEF_DAY: ${{ inputs.day }}
+          APPROVAL_TOKEN: ${{ inputs.token }}
+          APPROVAL_SIGNING_KEY: ${{ secrets.APPROVAL_SIGNING_KEY }}
           SUPABASE_URL: ${{ secrets.DB_STRATEGY_WEEKLY_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DB_STRATEGY_WEEKLY_SUPABASE_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          ANTHROPIC_MODEL: claude-sonnet-5
-          DB_LOGO_URL: ${{ secrets.DB_LOGO_URL }}
-        run: |
-          python generate_weekly.py \
-            --topic-id "${{ github.event.inputs.topic_id }}" \
-            --drafts-json drafts.json \
-            --out strategy_weekly_final.html \
-            --bank "Doha Bank"
-
-      - name: Send final article
-        env:
           DB_STRATEGY_WEEKLY_RESEND_API_KEY: ${{ secrets.DB_STRATEGY_WEEKLY_RESEND_API_KEY }}
           DB_STRATEGY_WEEKLY_EMAIL_FROM: ${{ secrets.DB_STRATEGY_WEEKLY_EMAIL_FROM }}
           DB_STRATEGY_WEEKLY_APPROVER_EMAIL: ${{ secrets.DB_STRATEGY_WEEKLY_APPROVER_EMAIL }}
           DB_STRATEGY_WEEKLY_FINAL_EMAIL_TO: ${{ secrets.DB_STRATEGY_WEEKLY_FINAL_EMAIL_TO }}
-          DB_STRATEGY_WEEKLY_EMAIL_SUBJECT: DB Weekly Opportunities & Risks
+          DB_STRATEGY_WEEKLY_EMAIL_SUBJECT: DB Daily Opportunities & Risks
           DB_LOGO_URL: ${{ secrets.DB_LOGO_URL }}
-        run: |
-          python send_email.py strategy_weekly_final.html
-
-    
+        run: python daily_approval.py
 
     
