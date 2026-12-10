@@ -437,7 +437,7 @@ If the source discusses potential Fed hikes, show explicit numerical CONDITIONAL
     prompt = f"""
 You are DB Strategy AI Analyst.
 
-Write a polished weekly executive strategy briefing for {bank_name}.
+Write a polished daily executive strategy briefing for {bank_name}.
 
 Return ONLY valid RFC8259 JSON.
 Do not include markdown.
@@ -712,7 +712,7 @@ def build_final_email(topic, article):
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Doha Bank &middot; Weekly Strategy Briefing &mdash; {TODAY}</title>
+<title>Doha Bank &middot; Daily Strategy Briefing &mdash; {TODAY}</title>
 <style>
   @media only screen and (max-width:620px) {{
     .container {{ width:100% !important; }}
@@ -730,7 +730,7 @@ def build_final_email(topic, article):
 </style>
 </head>
 <body style="margin:0; padding:0; background-color:{PAGE_BG}; font-family:Arial,Helvetica,sans-serif;">
-<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; opacity:0; color:{PAGE_BG};">Weekly strategic opportunities, risks and recommended management actions for Doha Bank.</div>
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; opacity:0; color:{PAGE_BG};">Daily strategic opportunities, risks and recommended management actions for Doha Bank.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:{PAGE_BG}; padding:40px 20px;"><tr><td align="center">
 <table role="presentation" width="720" cellpadding="0" cellspacing="0" class="container" style="width:720px; max-width:100%; background-color:#ffffff; border:1px solid {LINE};">
 
@@ -752,7 +752,7 @@ def build_final_email(topic, article):
   <tr><td class="pad" style="padding:0 44px;"><div style="height:1px; background-color:{GOLD}; font-size:0; line-height:0;">&nbsp;</div></td></tr>
 
   <tr><td class="pad" style="padding:32px 44px 4px 44px;">
-    <p style="margin:0 0 14px 0; font-family:Arial,sans-serif; font-size:11px; font-weight:bold; letter-spacing:3px; text-transform:uppercase; color:{CAMEL_TEXT};">Weekly Strategy Briefing</p>
+    <p style="margin:0 0 14px 0; font-family:Arial,sans-serif; font-size:11px; font-weight:bold; letter-spacing:3px; text-transform:uppercase; color:{CAMEL_TEXT};">Daily Strategy Briefing</p>
     <h1 class="h1" style="margin:0; font-family:Georgia,'Times New Roman',serif; font-size:35px; line-height:1.12; font-weight:normal; color:{NAVY};">Opportunities &amp; Risks</h1>
     <p style="margin:14px 0 0 0; font-family:Arial,sans-serif; font-size:14px; line-height:1.55; color:{GREY};">Strategic implications, financial impact and recommended management actions for Doha Bank.</p>
   </td></tr>
@@ -850,6 +850,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    
 
     
 
