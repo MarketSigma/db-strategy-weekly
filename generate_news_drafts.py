@@ -7,7 +7,8 @@ import html
 import argparse
 import datetime
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlparse, quote
+from urllib.parse import urlparse, quote, urlencode
+from daily_approval import token, qatar_day
 
 import feedparser
 import anthropic
@@ -881,7 +882,7 @@ def is_relevant(item):
 # 4. GOOGLE NEWS RSS SEARCH
 # ---------------------------------------------------------------------
 
-def google_news_rss_url(query, days=10):
+def google_news_rss_url(query, days=2):
     q = f"{query} when:{days}d"
     return (
         "https://news.google.com/rss/search?q="
@@ -895,7 +896,7 @@ def fetch_google_news():
     seen = set()
 
     for hinted_region, query in STRATEGIC_SEARCHES:
-        url = google_news_rss_url(query, days=10)
+        url = google_news_rss_url(query, days=2)
 
         try:
             feed = feedparser.parse(url)
@@ -1251,7 +1252,7 @@ def make_fed_topic(item):
 
 
 def ai_select_topics(news_items, bank_name):
-    if len(news_items) < 6:
+    if len(news_items) < 3:
         raise ValueError(
             f"Only {len(news_items)} relevant real stories were found. "
             "The workflow will not create synthetic fallback articles."
@@ -1284,21 +1285,21 @@ def ai_select_topics(news_items, bank_name):
     prompt = f"""
 You are the competitive-intelligence analyst for the Chief Strategy Officer of {bank_name}.
 
-Select exactly 6 REAL developments from the candidate list.
+Select exactly 3 REAL developments from the candidate list.
 
 PRIMARY OBJECTIVE:
 Produce a Qatar-market intelligence briefing of EXTERNAL opportunities and risks for Doha Bank, not a digest of Doha Bank news and not a generic GCC/global banking digest.
 
 MANDATORY SELECTION RULES:
 1. A credible transmission channel to Doha Bank is mandatory, but the underlying news event must be EXTERNAL to Doha Bank.
-2. Qatar-specific developments should dominate the six whenever sufficient material Qatar stories exist.
+2. Qatar-specific developments should dominate the three whenever sufficient material Qatar stories exist.
 3. Prefer Qatar-specific external developments when material, but never sacrifice materiality or diversity merely to fill a Qatar quota.
 4. There is NO required quota for competitor stories.
 5. There is NO required quota for GCC stories.
-6. When a recent credible Fed or QCB policy development exists, reserve one of the six articles for it. Distinguish an official decision from a policymaker speech or market expectation. Select AT LEAST ONE verified Global development among the six, provided an eligible global candidate exists. PRIORITIZE Reuters coverage of US/Israel decisions about potential renewed strikes on Iran, US-Iran war risks, Trump foreign policy and US election developments. Prefer strategic escalation signals over incident-specific tanker or vessel stories. Do not treat hypothetical strikes as confirmed.
+6. When a recent credible Fed or QCB policy development exists, reserve one of the three articles for it. Distinguish an official decision from a policymaker speech or market expectation. Select AT LEAST ONE verified Global development among the three, provided an eligible global candidate exists. PRIORITIZE Reuters coverage of US/Israel decisions about potential renewed strikes on Iran, US-Iran war risks, Trump foreign policy and US election developments. Prefer strategic escalation signals over incident-specific tanker or vessel stories. Do not treat hypothetical strikes as confirmed.
 7. For a US-Iran escalation story, frame the article as a FORWARD-LOOKING SCENARIO: What if the US and/or Israel strike Iran again? Evaluate limited strikes, sustained escalation and wider regional conflict. Assess Qatar LNG exports, shipping, energy revenue, sovereign finances, corporate borrowers, deposits, funding/liquidity, treasury and Doha Bank watchpoints. The triggering Reuters article supplies VERIFIED CONTEXT, not proof that a hypothetical war has occurred. Do not center the article on a tanker incident. Separate observed facts, conditional assumptions and potential bank impacts.
 8. A GCC development may replace a Qatar development only when its Doha Bank transmission is stronger.
-9. Prefer developments from the last 7 days.
+9. Prefer developments from the last 24 hours; use the preceding 48 hours only if necessary.
 10. Prefer developments affecting Qatar lending, deposits, funding, liquidity, margins, fees, payments, trade finance, project finance, asset quality, capital, client activity or competitive positioning.
 11. Reject generic macro commentary, awards, sponsorships, CSR, lifestyle stories and weak technology announcements.
 12. HARD RULE: Do not select news whose main subject is Doha Bank itself, including Doha Bank awards, ratings, appointments, sponsorships, product launches, partnerships, events, financial announcements or corporate PR.
@@ -1350,7 +1351,7 @@ Allowed transmission_strength:
 - INDIRECT
 
 Keep every text field concise: maximum 25 words.
-Return ONLY a valid JSON array of exactly 6 objects.
+Return ONLY a valid JSON array of exactly 3 objects.
 No markdown. No explanation.
 
 Candidate intelligence:
@@ -1396,7 +1397,7 @@ Candidate intelligence:
             used_backup_urls = set()
 
             for item in backup:
-                if len(topics) >= 6:
+                if len(topics) >= 3:
                     break
 
                 url = clean_text(item.get("link", ""))
@@ -1432,7 +1433,7 @@ Candidate intelligence:
                     "transmission_strength": "INDIRECT",
                 })
 
-            if len(topics) < 6:
+            if len(topics) < 3:
                 raise ValueError(
                     f"Only {len(topics)} usable real candidates remained after Claude failure."
                 )
@@ -1441,7 +1442,7 @@ Candidate intelligence:
     used_urls = set()
 
     for t in topics:
-        if len(valid) >= 6:
+        if len(valid) >= 3:
             break
 
         url = clean_text(t.get("source_url", ""))
@@ -1492,7 +1493,7 @@ Candidate intelligence:
 
         valid.append(t)
 
-    if len(valid) < 6:
+    if len(valid) < 3:
         raise ValueError(
             f"Claude returned only {len(valid)} usable real topics. "
             "No fallback articles were generated."
@@ -1511,7 +1512,7 @@ Candidate intelligence:
         global_item = next((x for x in global_candidates
             if x.get("link", "").split("?")[0].rstrip("/").lower() not in used_urls), None)
         if global_item is None:
-            print("WARNING: No eligible sourced global development this run; publishing six real Qatar/GCC articles instead.")
+            print("WARNING: No eligible sourced global development this run; publishing three real Qatar/GCC articles instead.")
         else:
             replacement = {
             "source_url": global_item["link"],
@@ -1535,7 +1536,7 @@ Candidate intelligence:
             "geography": "Global",
             "relevance_score": global_item.get("relevance_score", 0),
         }
-            # Replace the lowest-ranked non-global story, retaining six articles.
+            # Replace the lowest-ranked non-global story, retaining three articles.
             replace_idx = min(range(len(valid)), key=lambda i: valid[i].get("relevance_score", 0))
             valid[replace_idx] = replacement
             print(f"GLOBAL SLOT ENFORCED | {replacement['title']}")
@@ -1612,6 +1613,7 @@ def strip_outer_html(full_html):
 
 def build_approval_email(drafts, approval_webhook_url):
     sections = ""
+    day = qatar_day()
 
     for draft in drafts:
         t = draft["topic"]
@@ -1624,6 +1626,7 @@ def build_approval_email(drafts, approval_webhook_url):
         source_name = html.escape(str(t.get("source_name", "")))
         source_date = html.escape(str(t.get("source_date", "")))
 
+        approval_url = html.escape(approval_webhook_url + "?" + urlencode({"run_id": os.environ["GITHUB_RUN_ID"], "topic_id": topic_id, "day": day, "token": token(os.environ["GITHUB_RUN_ID"], topic_id, day)}), quote=True)
         sections += f"""
 <tr>
 <td style="padding:24px 24px 10px 24px; border-top:2px solid #dbe5f0; background:#ffffff;">
@@ -1671,9 +1674,9 @@ def build_approval_email(drafts, approval_webhook_url):
     <strong>Source excerpt:</strong> {html.escape(t.get('source_excerpt', ''))}
   </p>
 
-  <a href="{approval_webhook_url}?decision=approve&topic_id={html.escape(topic_id)}"
+  <a href="{approval_url}"
      style="display:inline-block; background-color:{BLUE}; color:#ffffff; text-decoration:none; padding:11px 18px; border-radius:5px; font-family:Arial,Helvetica,sans-serif; font-size:13px; font-weight:bold;">
-    Approve and send this exact article
+    Select article — confirm approval
   </a>
 
   <p style="margin:12px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; color:{MUTED};">
@@ -1695,7 +1698,7 @@ def build_approval_email(drafts, approval_webhook_url):
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DB Strategy Weekly Approval</title>
+<title>DB Strategy Daily Approval</title>
 </head>
 
 <body style="margin:0; padding:0; background-color:#eef2f6; font-family:Arial,Helvetica,sans-serif;">
@@ -1717,11 +1720,11 @@ def build_approval_email(drafts, approval_webhook_url):
   </p>
 
   <h1 style="margin:0; font-family:Georgia,serif; font-size:30px; font-weight:normal; color:{NAVY};">
-    DB Strategy Weekly — Full Article Approval
+    DB Strategy Daily — Full Article Approval
   </h1>
 
   <p style="margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:{MUTED};">
-    {TODAY} · Review the six strongest Qatar-first strategic developments identified this cycle.
+    {TODAY} · Select only one of the three strongest Qatar-first strategic developments identified this cycle.
   </p>
 </td>
 </tr>
@@ -1827,6 +1830,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    
 
     
 
