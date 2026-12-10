@@ -1252,7 +1252,7 @@ def make_fed_topic(item):
 
 
 def ai_select_topics(news_items, bank_name):
-    if len(news_items) < 3:
+    if not news_items:
         raise ValueError(
             f"Only {len(news_items)} relevant real stories were found. "
             "The workflow will not create synthetic fallback articles."
@@ -1285,7 +1285,7 @@ def ai_select_topics(news_items, bank_name):
     prompt = f"""
 You are the competitive-intelligence analyst for the Chief Strategy Officer of {bank_name}.
 
-Select exactly 3 REAL developments from the candidate list.
+Select up to 3 distinct REAL developments from the candidate list.
 
 PRIMARY OBJECTIVE:
 Produce a Qatar-market intelligence briefing of EXTERNAL opportunities and risks for Doha Bank, not a digest of Doha Bank news and not a generic GCC/global banking digest.
@@ -1351,7 +1351,7 @@ Allowed transmission_strength:
 - INDIRECT
 
 Keep every text field concise: maximum 25 words.
-Return ONLY a valid JSON array of exactly 3 objects.
+Return ONLY a valid JSON array of 0 to 3 objects. Never repeat the same event across different sources. Return fewer if necessary.
 No markdown. No explanation.
 
 Candidate intelligence:
@@ -1433,75 +1433,84 @@ Candidate intelligence:
                     "transmission_strength": "INDIRECT",
                 })
 
-            if len(topics) < 3:
-                raise ValueError(
-                    f"Only {len(topics)} usable real candidates remained after Claude failure."
-                )
-
     valid = []
     used_urls = set()
 
-    for t in topics:
-        if len(valid) >= 3:
-            break
+    def accept(candidates):
+        for t in candidates:
+            if not isinstance(t, dict):
+                continue
+            if len(valid) >= 3:
+                break
 
-        url = clean_text(t.get("source_url", ""))
-        transmission_strength = clean_text(t.get("transmission_strength", "")).upper()
+            url = clean_text(t.get("source_url", ""))
+            transmission_strength = clean_text(t.get("transmission_strength", "")).upper()
 
-        if not url or url == "#":
-            continue
+            if not url or url == "#":
+                continue
 
-        if transmission_strength not in ("DIRECT", "INDIRECT"):
-            continue
+            if transmission_strength not in ("DIRECT", "INDIRECT"):
+                continue
 
-        url_key = url.split("?")[0].rstrip("/").lower()
+            url_key = url.split("?")[0].rstrip("/").lower()
 
-        if url_key in used_urls:
-            continue
+            if url_key in used_urls:
+                continue
 
-        matched = next(
-            (
-                item
-                for item in selection_pool
-                if clean_text(item.get("link", "")).split("?")[0].rstrip("/").lower()
-                == url_key
-            ),
-            None,
-        )
+            matched = next(
+                (
+                    item
+                    for item in selection_pool
+                    if clean_text(item.get("link", "")).split("?")[0].rstrip("/").lower()
+                    == url_key
+                ),
+                None,
+            )
 
-        if not matched:
-            continue
+            if not matched:
+                continue
 
-        # Final safety gate: Claude/fallback can never reintroduce Doha Bank self-news.
-        if is_doha_bank_self_news(matched):
-            print(f"SELF-NEWS FILTER | rejected selected item: {matched.get('title', '')}")
-            continue
+            # Final safety gate: Claude/fallback can never reintroduce Doha Bank self-news.
+            if is_doha_bank_self_news(matched):
+                print(f"SELF-NEWS FILTER | rejected selected item: {matched.get('title', '')}")
+                continue
 
-        used_urls.add(url_key)
+            used_urls.add(url_key)
 
-        t["topic_id"] = str(len(valid) + 1)
-        t["scenario_assessment"] = is_us_iran_escalation_context(matched)
-        t["title"] = clean_text(matched.get("title", ""))
-        t["source_title"] = clean_text(matched.get("title", ""))
-        t["source_name"] = clean_text(matched.get("source", "News source"))
-        t["source_date"] = clean_text(matched.get("source_date", "")) or TODAY
-        t["source_excerpt"] = article_excerpt(
-            matched.get("summary") or matched.get("title")
-        )
-        t["geography"] = matched.get("geography", "")
-        t["relevance_score"] = matched.get("relevance_score", 0)
+            t["topic_id"] = str(len(valid) + 1)
+            t["scenario_assessment"] = is_us_iran_escalation_context(matched)
+            t["title"] = clean_text(matched.get("title", ""))
+            t["source_title"] = clean_text(matched.get("title", ""))
+            t["source_name"] = clean_text(matched.get("source", "News source"))
+            t["source_date"] = clean_text(matched.get("source_date", "")) or TODAY
+            t["source_excerpt"] = article_excerpt(
+                matched.get("summary") or matched.get("title")
+            )
+            t["geography"] = matched.get("geography", "")
+            t["relevance_score"] = matched.get("relevance_score", 0)
 
-        valid.append(t)
+            valid.append(t)
 
+
+    accept(topics)
     if len(valid) < 3:
-        raise ValueError(
-            f"Claude returned only {len(valid)} usable real topics. "
-            "No fallback articles were generated."
-        )
+        remaining = [x for x in compact_pool if x["link"].split("?")[0].rstrip("/").lower() not in used_urls]
+        if remaining:
+            try:
+                retry_prompt = prompt.rsplit("Candidate intelligence:\n", 1)[0] + (
+                    f"\nSelect at most {3-len(valid)} additional distinct developments. "
+                    "Do not repeat these already selected events: " + json.dumps([t["title"] for t in valid])
+                    + "\nCandidate intelligence:\n" + json.dumps(remaining, ensure_ascii=False))
+                accept(extract_json_array(ask_claude(retry_prompt, max_tokens=4500)))
+            except Exception as exc:
+                print(f"WARNING: Additional topic selection failed: {exc}")
+        print(f"Usable topics after retry: {len(valid)}")
+    if not valid:
+        raise ValueError("No usable sourced topics; no approval email sent.")
 
     # Deterministic final safeguard: Claude may ignore the global instruction.
     # Only insert an actual discovered, filtered and sourced story. Never invent news.
-    if not any(t.get("geography") == "Global" for t in valid):
+    if len(valid) == 3 and not any(t.get("geography") == "Global" for t in valid):
         global_candidates = sorted(
             (x for x in selection_pool if x.get("geography") == "Global"
              and has_minimum_transmission_signal(x)
@@ -1512,7 +1521,7 @@ Candidate intelligence:
         global_item = next((x for x in global_candidates
             if x.get("link", "").split("?")[0].rstrip("/").lower() not in used_urls), None)
         if global_item is None:
-            print("WARNING: No eligible sourced global development this run; publishing three real Qatar/GCC articles instead.")
+            print("WARNING: No eligible sourced global development this run; retaining the selected Qatar/GCC articles instead.")
         else:
             replacement = {
             "source_url": global_item["link"],
@@ -1543,7 +1552,7 @@ Candidate intelligence:
 
     # Deterministic monetary-policy slot: a verified discovered article, never synthetic.
     # Avoid replacing the only global story when the Fed item is Qatar-specific.
-    if not any(t.get("monetary_policy_assessment") or is_fed_qcb_rate_news(t) for t in valid):
+    if len(valid) == 3 and not any(t.get("monetary_policy_assessment") or is_fed_qcb_rate_news(t) for t in valid):
         fed_candidates = [x for x in selection_pool
             if is_fed_qcb_rate_news(x) and has_minimum_transmission_signal(x)
             and not is_doha_bank_self_news(x) and clean_text(x.get("link", ""))]
@@ -1724,7 +1733,7 @@ def build_approval_email(drafts, approval_webhook_url):
   </h1>
 
   <p style="margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:{MUTED};">
-    {TODAY} · Select only one of the three strongest Qatar-first strategic developments identified this cycle.
+    {TODAY} · Select only one of the {len(drafts)} strongest Qatar-first strategic developments identified this cycle.
   </p>
 </td>
 </tr>
