@@ -5,6 +5,8 @@ import re
 import json
 import html
 import argparse
+import time
+import requests
 import datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse, quote, urlencode
@@ -21,7 +23,7 @@ except ImportError:
     import generate_weekly_fixed as weekly
 
 
-client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], timeout=180.0, max_retries=1)
 
 TODAY = datetime.date.today().strftime("%d %B %Y").lstrip("0")
 
@@ -899,7 +901,7 @@ def fetch_google_news():
         url = google_news_rss_url(query, days=2)
 
         try:
-            feed = feedparser.parse(url)
+            feed = feedparser.parse(requests.get(url, timeout=(5, 12)).content)
 
             if getattr(feed, "bozo", False):
                 print(
@@ -976,7 +978,7 @@ def fetch_standard_rss():
         source_priority = int(source_cfg.get("priority", 0) or 0)
 
         try:
-            feed = feedparser.parse(url)
+            feed = feedparser.parse(requests.get(url, timeout=(5, 12)).content)
             source_name = (
                 clean_text(source_cfg.get("name"))
                 or clean_text(feed.feed.get("title", ""))
@@ -1631,6 +1633,15 @@ def build_approval_email(drafts, approval_webhook_url):
         geography = str(t.get("geography", ""))
         transmission_strength = str(t.get("transmission_strength", ""))
         article_html = strip_outer_html(draft["html_file_content"])
+        # Fluid inline styles survive clients that discard head CSS.
+        article_html = article_html.replace('width="720"', 'width="100%"').replace('width:720px; max-width:100%', 'width:100%; max-width:680px')
+        article_html = article_html.replace('padding:40px 20px', 'padding:0').replace('44px', '12px')
+        article_html = article_html.replace('font-size:15px', 'font-size:17px')
+        article_html = article_html.replace('padding:11px 14px', 'padding:7px 3px').replace('padding:12px 16px', 'padding:7px 3px')
+        article_html = article_html.replace('width="49%"', 'width="100%"').replace('width="2%" class="spacer"', 'width="100%" class="spacer"')
+        article_html = article_html.replace('</td>\n      <td width="100%" class="spacer"', '</td></tr><tr>\n      <td width="100%" class="spacer"').replace('</td>\n      <td width="100%" valign="top" class="stack stack-last"', '</td></tr><tr>\n      <td width="100%" valign="top" class="stack stack-last"')
+        article_html = article_html.replace('white-space:nowrap;', 'overflow-wrap:anywhere;').replace('width="180"', 'width="120"').replace('width:180px', 'width:120px')
+        article_html = article_html.replace('font-size:35px', 'font-size:28px')
 
         source_name = html.escape(str(t.get("source_name", "")))
         source_date = html.escape(str(t.get("source_date", "")))
@@ -1638,12 +1649,12 @@ def build_approval_email(drafts, approval_webhook_url):
         approval_url = html.escape(approval_webhook_url + "?" + urlencode({"run_id": os.environ["GITHUB_RUN_ID"], "topic_id": topic_id, "day": day, "token": token(os.environ["GITHUB_RUN_ID"], topic_id, day)}), quote=True)
         sections += f"""
 <tr>
-<td style="padding:24px 24px 10px 24px; border-top:2px solid #dbe5f0; background:#ffffff;">
-  <p style="margin:0 0 8px 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:{BLUE}; font-weight:bold;">
+<td style="padding:20px 12px 10px; border-top:2px solid #dbe5f0; background:#ffffff;">
+  <p style="margin:0 0 8px 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; letter-spacing:2px; text-transform:uppercase; color:{BLUE}; font-weight:bold;">
     Full article option {html.escape(topic_id)}
   </p>
 
-  <p style="margin:0 0 8px 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; color:{SLATE}; font-weight:bold;">
+  <p style="margin:0 0 8px 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:{SLATE}; font-weight:bold;">
     {html.escape(category)}
     {" · " + html.escape(geography) if geography else ""}
     {" · " + html.escape(transmission_strength) if transmission_strength else ""}
@@ -1653,43 +1664,43 @@ def build_approval_email(drafts, approval_webhook_url):
     {html.escape(t.get('title', ''))}
   </h2>
 
-  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
     <strong>What is new:</strong> {html.escape(t.get('what_is_new', ''))}
   </p>
 
-  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
     <strong>Rival / actor:</strong> {html.escape(t.get('named_rival_or_actor', ''))}
   </p>
 
-  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
     <strong>Revenue pool / market:</strong> {html.escape(t.get('revenue_pool', ''))}
   </p>
 
-  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
     <strong>Doha Bank transmission:</strong> {html.escape(t.get('transmission_channel_to_doha_bank', ''))}
   </p>
 
-  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
     <strong>Strategy test:</strong> {html.escape(t.get('recommended_strategy_test', ''))}
   </p>
 
-  <p dir="ltr" style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:1.55; color:{MUTED};">
+  <p dir="ltr" style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.55; color:{MUTED};">
     <span dir="auto" style="unicode-bidi:isolate;">{source_name}</span>
     <span dir="ltr" style="unicode-bidi:isolate;"> &middot; </span>
     <span dir="ltr" style="unicode-bidi:isolate; white-space:nowrap;">{source_date}</span>
   </p>
 
-  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
     <strong>Source excerpt:</strong> {html.escape(t.get('source_excerpt', ''))}
   </p>
 
   <a href="{approval_url}"
-     style="display:inline-block; background-color:{BLUE}; color:#ffffff; text-decoration:none; padding:11px 18px; border-radius:5px; font-family:Arial,Helvetica,sans-serif; font-size:13px; font-weight:bold;">
+     style="display:block; text-align:center; background-color:{BLUE}; color:#ffffff; text-decoration:none; padding:15px 18px; border-radius:5px; font-family:Arial,Helvetica,sans-serif; font-size:16px; font-weight:bold;">
     Select article — confirm approval
   </a>
 
-  <p style="margin:12px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; color:{MUTED};">
-    The article below is the same stored HTML file that final send will use.
+  <p style="margin:12px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:{MUTED};">
+    The article below contains the full final article, reformatted for mobile review.
   </p>
 </td>
 </tr>
@@ -1708,23 +1719,31 @@ def build_approval_email(drafts, approval_webhook_url):
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DB Strategy Daily Approval</title>
+<style>
+@media only screen and (max-width:620px) {{
+ .container {{width:100% !important;}}
+ .cell {{font-size:13px !important; padding:7px 3px !important; overflow-wrap:anywhere;}}
+ .pad {{padding-left:12px !important; padding-right:12px !important;}}
+ .masthead-date {{white-space:normal !important; letter-spacing:0 !important;}}
+}}
+</style>
 </head>
 
 <body style="margin:0; padding:0; background-color:#eef2f6; font-family:Arial,Helvetica,sans-serif;">
 
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef2f6; padding:28px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef2f6; padding:8px 0;">
 <tr>
 <td align="center">
 
-<table role="presentation" width="760" cellpadding="0" cellspacing="0" style="width:760px; max-width:100%; background:#ffffff; border-radius:6px; overflow:hidden;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:680px; background:#ffffff; border-radius:6px; overflow:hidden;">
 
 <tr>
 <td style="height:4px; background:{NAVY};">&nbsp;</td>
 </tr>
 
 <tr>
-<td style="padding:30px 34px 22px 34px;">
-  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; letter-spacing:3px; color:{BLUE}; font-weight:bold;">
+<td style="padding:22px 12px;">
+  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; letter-spacing:3px; color:{BLUE}; font-weight:bold;">
     APPROVAL REQUIRED
   </p>
 
@@ -1741,7 +1760,7 @@ def build_approval_email(drafts, approval_webhook_url):
 {sections}
 
 <tr>
-<td style="padding:18px 34px 26px 34px; border-top:1px solid #e2e8f0;">
+<td style="padding:18px 12px; border-top:1px solid #e2e8f0;">
   <p style="margin:0; font-family:Arial,Helvetica,sans-serif; font-size:11px; color:{MUTED};">
     Generated from public sources with Qatar-first relevance screening and Doha Bank transmission testing. Review before distribution.
   </p>
@@ -1772,10 +1791,15 @@ def main():
 
     approval_webhook_url = os.environ["APPROVAL_WEBHOOK_URL"]
 
+    started = time.monotonic()
+    print("Starting news retrieval", flush=True)
     news = fetch_news()
+    print(f"News retrieval elapsed: {time.monotonic()-started:.1f}s", flush=True)
     print(f"Fetched {len(news)} strategically relevant real stories.")
 
+    stage = time.monotonic()
     topics = ai_select_topics(news, args.bank)
+    print(f"Topic selection elapsed: {time.monotonic()-stage:.1f}s", flush=True)
 
     metrics = weekly.get_doha_bank_metrics(args.bank)
     impact_rules = weekly.load_impact_rules(args.impact_rules)
@@ -1786,6 +1810,7 @@ def main():
     for topic in topics:
         topic_id = str(topic.get("topic_id"))
 
+        stage = time.monotonic()
         article = weekly.ai_write_article(
             topic,
             metrics,
@@ -1793,6 +1818,7 @@ def main():
             impact_rules,
         )
 
+        print(f"Article {topic_id} elapsed: {time.monotonic()-stage:.1f}s", flush=True)
         html_body = weekly.build_final_email(topic, article)
         html_file = f"strategy_weekly_option_{topic_id}.html"
 
@@ -1839,6 +1865,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    
 
     
 
