@@ -1633,15 +1633,21 @@ def build_approval_email(drafts, approval_webhook_url):
         geography = str(t.get("geography", ""))
         transmission_strength = str(t.get("transmission_strength", ""))
         article_html = strip_outer_html(draft["html_file_content"])
-        # Fluid inline styles survive clients that discard head CSS.
+        # Preview only: retain all article content and branding.
+        article_html = re.sub(r'<div\b[^>]*mso-hide:all[^>]*>.*?</div>', '', article_html, flags=re.I | re.S)
         article_html = article_html.replace('width="720"', 'width="100%"').replace('width:720px; max-width:100%', 'width:100%; max-width:680px')
-        article_html = article_html.replace('padding:40px 20px', 'padding:0').replace('44px', '12px')
+        article_html = article_html.replace('padding:40px 20px', 'padding:0')
+        article_html = article_html.replace('padding:26px 44px 18px 44px', 'padding:8px 10px')
+        article_html = article_html.replace('padding:32px 44px 4px 44px', 'padding:10px 10px 4px')
+        article_html = article_html.replace('44px', '10px')
         article_html = article_html.replace('font-size:15px', 'font-size:17px')
         article_html = article_html.replace('padding:11px 14px', 'padding:7px 3px').replace('padding:12px 16px', 'padding:7px 3px')
-        article_html = article_html.replace('width="49%"', 'width="100%"').replace('width="2%" class="spacer"', 'width="100%" class="spacer"')
-        article_html = article_html.replace('</td>\n      <td width="100%" class="spacer"', '</td></tr><tr>\n      <td width="100%" class="spacer"').replace('</td>\n      <td width="100%" valign="top" class="stack stack-last"', '</td></tr><tr>\n      <td width="100%" valign="top" class="stack stack-last"')
-        article_html = article_html.replace('white-space:nowrap;', 'overflow-wrap:anywhere;').replace('width="180"', 'width="120"').replace('width:180px', 'width:120px')
-        article_html = article_html.replace('font-size:35px', 'font-size:28px')
+        article_html = article_html.replace('padding:20px 24px', 'padding:12px 8px')
+        article_html = article_html.replace('width="49%"', 'width="100%"')
+        article_html = re.sub(r'</td>\s*<td width="2%" class="spacer"[^>]*>.*?</td>\s*<td width="100%"', '</td></tr><tr><td width="100%"', article_html, flags=re.S)
+        article_html = article_html.replace('white-space:nowrap;', 'white-space:normal; overflow-wrap:anywhere;').replace('width="180"', 'width="120"').replace('width:180px', 'width:120px')
+        article_html = article_html.replace('font-size:35px', 'font-size:26px')
+        article_html = article_html.replace('align="center"', 'align="center" valign="top"')
 
         source_name = html.escape(str(t.get("source_name", "")))
         source_date = html.escape(str(t.get("source_date", "")))
@@ -1649,11 +1655,20 @@ def build_approval_email(drafts, approval_webhook_url):
         approval_url = html.escape(approval_webhook_url + "?" + urlencode({"run_id": os.environ["GITHUB_RUN_ID"], "topic_id": topic_id, "day": day, "token": token(os.environ["GITHUB_RUN_ID"], topic_id, day)}), quote=True)
         sections += f"""
 <tr>
-<td style="padding:20px 12px 10px; border-top:2px solid #dbe5f0; background:#ffffff;">
+<td style="padding:8px 10px 2px; border-top:2px solid #dbe5f0; background:#ffffff;">
   <p style="margin:0 0 8px 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; letter-spacing:2px; text-transform:uppercase; color:{BLUE}; font-weight:bold;">
     Full article option {html.escape(topic_id)}
   </p>
 
+</td>
+</tr>
+<tr>
+<td valign="top" style="padding:0; background:#ffffff;">
+{article_html}
+</td>
+</tr>
+<tr>
+<td valign="top" style="padding:10px 12px 16px; background:#ffffff;">
   <p style="margin:0 0 8px 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:{SLATE}; font-weight:bold;">
     {html.escape(category)}
     {" · " + html.escape(geography) if geography else ""}
@@ -1699,15 +1714,6 @@ def build_approval_email(drafts, approval_webhook_url):
     Select article — confirm approval
   </a>
 
-  <p style="margin:12px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:{MUTED};">
-    The article below contains the full final article, reformatted for mobile review.
-  </p>
-</td>
-</tr>
-
-<tr>
-<td style="padding:0 0 34px 0; background:#e7ecf3;">
-{article_html}
 </td>
 </tr>
 """
@@ -1729,26 +1735,26 @@ def build_approval_email(drafts, approval_webhook_url):
 </style>
 </head>
 
-<body style="margin:0; padding:0; background-color:#eef2f6; font-family:Arial,Helvetica,sans-serif;">
+<body style="margin:0; padding:0; background-color:#eef2f6; font-family:Arial,Helvetica,sans-serif; -webkit-text-size-adjust:100%;">
 
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef2f6; padding:8px 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef2f6; padding:0;">
 <tr>
-<td align="center">
+<td align="center" valign="top">
 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:680px; background:#ffffff; border-radius:6px; overflow:hidden;">
 
 <tr>
-<td style="height:4px; background:{NAVY};">&nbsp;</td>
+<td style="height:3px; font-size:0; line-height:0; background:{NAVY};">&nbsp;</td>
 </tr>
 
 <tr>
-<td style="padding:22px 12px;">
-  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; letter-spacing:3px; color:{BLUE}; font-weight:bold;">
+<td style="padding:8px 10px;">
+  <p style="margin:0 0 4px 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; letter-spacing:1px; color:{BLUE}; font-weight:bold;">
     APPROVAL REQUIRED
   </p>
 
-  <h1 style="margin:0; font-family:Georgia,serif; font-size:30px; font-weight:normal; color:{NAVY};">
-    DB Strategy Daily — Full Article Approval
+  <h1 style="margin:0; font-family:Georgia,serif; font-size:22px; font-weight:normal; color:{NAVY};">
+    DB Strategy Daily — Approval
   </h1>
 
   <p style="margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:{MUTED};">
