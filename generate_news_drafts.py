@@ -1743,11 +1743,17 @@ def build_approval_email(drafts, approval_webhook_url):
 
     return f"""
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DB Strategy Daily Approval</title>
+<!--[if gte mso 9]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
+<!--[if mso]><style>
+ table {{mso-table-lspace:0pt; mso-table-rspace:0pt;}}
+ .approval-shell {{width:360pt !important;}}
+ .body-text, .source-summary {{font-size:10pt !important;}}
+</style><![endif]-->
 <style>
 @media only screen and (max-width:620px) {{
  .container {{width:100% !important;}}
@@ -1765,8 +1771,8 @@ def build_approval_email(drafts, approval_webhook_url):
 <tr>
 <td align="center" valign="top">
 
-<!--[if mso]><table role="presentation" width="620" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:620px; table-layout:fixed; background:#ffffff;">
+<!--[if mso]><table role="presentation" width="480" align="center" cellpadding="0" cellspacing="0" style="width:360pt; table-layout:fixed;"><tr><td width="480" style="width:360pt;" valign="top"><![endif]-->
+<table class="approval-shell" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:620px; table-layout:fixed; background:#ffffff;">
 
 <tr>
 <td style="height:3px; font-size:0; line-height:0; background:{NAVY};">&nbsp;</td>
