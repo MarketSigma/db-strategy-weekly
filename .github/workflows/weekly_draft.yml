@@ -2,15 +2,21 @@ name: DB Strategy Daily - Draft Only
 
 on:
   schedule:
-    - cron: "0 4 * * *" # Daily 07:00 Qatar
+    - cron: "17 3 * * *" # Daily 06:17 Qatar
   workflow_dispatch:
 
 jobs:
   draft:
     if: github.run_attempt == 1
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUNBUFFERED: "1"
 
     steps:
+      - name: Log actual start
+        run: date -u +"Runner started %Y-%m-%dT%H:%M:%SZ"
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -62,5 +68,7 @@ jobs:
         run: |
           python send_email.py drafts.html
 
+
+    
 
     
