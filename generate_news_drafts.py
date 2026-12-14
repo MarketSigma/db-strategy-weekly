@@ -1685,7 +1685,7 @@ def outlook_desktop_tables(markup):
     return re.sub(r'</?table\b[^>]*>', replace, markup, flags=re.I)
 
 
-def build_approval_email(drafts, approval_webhook_url, day):
+def build_mobile_approval_email(drafts, approval_webhook_url, day):
     sections = ""
 
     for draft in drafts:
@@ -1695,7 +1695,7 @@ def build_approval_email(drafts, approval_webhook_url, day):
         geography = str(t.get("geography", ""))
         transmission_strength = str(t.get("transmission_strength", ""))
         article_html = strip_outer_html(draft["html_file_content"])
-        article_html = outlook_desktop_tables(prepare_approval_preview(article_html))
+        article_html = prepare_approval_preview(article_html)
 
         source_name = html.escape(str(t.get("source_name", "")))
         source_date = html.escape(str(t.get("source_date", "")))
@@ -1774,11 +1774,7 @@ def build_approval_email(drafts, approval_webhook_url, day):
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DB Strategy Daily Approval</title>
 <!--[if gte mso 9]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
-<!--[if mso]><style>
- table {{mso-table-lspace:0pt; mso-table-rspace:0pt;}}
- .approval-shell {{width:465pt !important;}}
- .body-text, .source-summary {{font-size:10pt !important;}}
-</style><![endif]-->
+
 <style>
 @media only screen and (max-width:620px) {{
  .container {{width:100% !important;}}
@@ -1796,8 +1792,7 @@ def build_approval_email(drafts, approval_webhook_url, day):
 <tr>
 <td align="center" valign="top">
 
-<!--[if mso]><table class="approval-shell" role="presentation" width="620" align="center" cellpadding="0" cellspacing="0" style="width:465pt; table-layout:fixed; background:#ffffff;"><![endif]-->
-<!--[if !mso]><!--><table class="approval-shell" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:620px; table-layout:fixed; background:#ffffff;"><!--<![endif]-->
+<table class="approval-shell" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:620px; table-layout:fixed; background:#ffffff;">
 
 <tr>
 <td style="height:3px; font-size:0; line-height:0; background:{NAVY};">&nbsp;</td>
@@ -1838,6 +1833,153 @@ def build_approval_email(drafts, approval_webhook_url, day):
 </html>
 """
 
+
+def build_desktop_approval_email(drafts, approval_webhook_url, day):
+    sections = ""
+
+    for draft in drafts:
+        t = draft["topic"]
+        topic_id = str(t.get("topic_id", ""))
+        category = str(t.get("category", ""))
+        geography = str(t.get("geography", ""))
+        transmission_strength = str(t.get("transmission_strength", ""))
+        article_html = strip_outer_html(draft["html_file_content"])
+
+        source_name = html.escape(str(t.get("source_name", "")))
+        source_date = html.escape(str(t.get("source_date", "")))
+
+        approval_url = html.escape(approval_webhook_url + "?" + urlencode({"run_id": os.environ["GITHUB_RUN_ID"], "topic_id": topic_id, "day": day, "token": token(os.environ["GITHUB_RUN_ID"], topic_id, day)}), quote=True)
+        sections += f"""
+<tr>
+<td style="padding:24px 24px 10px 24px; border-top:2px solid #dbe5f0; background:#ffffff;">
+  <p style="margin:0 0 8px 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; letter-spacing:2px; text-transform:uppercase; color:{BLUE}; font-weight:bold;">
+    Full article option {html.escape(topic_id)}
+  </p>
+
+  <p style="margin:0 0 8px 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; color:{SLATE}; font-weight:bold;">
+    {html.escape(category)}
+    {" · " + html.escape(geography) if geography else ""}
+    {" · " + html.escape(transmission_strength) if transmission_strength else ""}
+  </p>
+
+  <h2 style="margin:0 0 14px 0; font-family:Georgia,serif; font-size:24px; line-height:1.25; color:{NAVY};">
+    {html.escape(t.get('title', ''))}
+  </h2>
+
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+    <strong>What is new:</strong> {html.escape(t.get('what_is_new', ''))}
+  </p>
+
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+    <strong>Rival / actor:</strong> {html.escape(t.get('named_rival_or_actor', ''))}
+  </p>
+
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+    <strong>Revenue pool / market:</strong> {html.escape(t.get('revenue_pool', ''))}
+  </p>
+
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+    <strong>Doha Bank transmission:</strong> {html.escape(t.get('transmission_channel_to_doha_bank', ''))}
+  </p>
+
+  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+    <strong>Strategy test:</strong> {html.escape(t.get('recommended_strategy_test', ''))}
+  </p>
+
+  <p dir="ltr" style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; line-height:1.55; color:{MUTED};">
+    <span dir="auto" style="unicode-bidi:isolate;">{source_name}</span>
+    <span dir="ltr" style="unicode-bidi:isolate;"> &middot; </span>
+    <span dir="ltr" style="unicode-bidi:isolate; white-space:nowrap;">{source_date}</span>
+  </p>
+
+  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.55; color:{SLATE};">
+    <strong>Source excerpt:</strong> {html.escape(t.get('source_excerpt', ''))}
+  </p>
+
+</td>
+</tr>
+
+<tr>
+<td style="padding:0 0 34px 0; background:#e7ecf3;">
+{article_html}
+</td>
+</tr>
+<tr><td style="padding:12px 24px 24px; background:#ffffff;">
+  <a href="{approval_url}"
+     style="display:inline-block; background-color:{BLUE}; color:#ffffff; text-decoration:none; padding:11px 18px; border-radius:5px; font-family:Arial,Helvetica,sans-serif; font-size:13px; font-weight:bold;">
+    Select article — confirm approval
+  </a>
+
+  <p style="margin:12px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:12px; color:{MUTED};">
+    The article above is the same stored HTML file that final send will use.
+  </p>
+</td></tr>
+"""
+
+    return f"""
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DB Strategy Daily Approval</title>
+</head>
+
+<body style="margin:0; padding:0; background-color:#eef2f6; font-family:Arial,Helvetica,sans-serif;">
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef2f6; padding:28px 12px;">
+<tr>
+<td align="center">
+
+<table role="presentation" width="760" cellpadding="0" cellspacing="0" style="width:760px; max-width:100%; background:#ffffff; border-radius:6px; overflow:hidden;">
+
+<tr>
+<td style="height:4px; background:{NAVY};">&nbsp;</td>
+</tr>
+
+<tr>
+<td style="padding:30px 34px 22px 34px;">
+  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; letter-spacing:3px; color:{BLUE}; font-weight:bold;">
+    APPROVAL REQUIRED
+  </p>
+
+  <h1 style="margin:0; font-family:Georgia,serif; font-size:30px; font-weight:normal; color:{NAVY};">
+    DB Strategy Daily — Full Article Approval
+  </h1>
+
+  <p style="margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:{MUTED};">
+    {datetime.date.fromisoformat(day).strftime("%d %B %Y")} · Select only one of the {len(drafts)} strongest Qatar-first strategic developments identified this cycle.
+  </p>
+</td>
+</tr>
+
+{sections}
+
+<tr>
+<td style="padding:18px 34px 26px 34px; border-top:1px solid #e2e8f0;">
+  <p style="margin:0; font-family:Arial,Helvetica,sans-serif; font-size:11px; color:{MUTED};">
+    Generated from public sources with Qatar-first relevance screening and Doha Bank transmission testing. Review before distribution.
+  </p>
+</td>
+</tr>
+
+</table>
+</td>
+</tr>
+</table>
+
+</body>
+</html>
+"""
+
+def build_approval_email(drafts, approval_webhook_url, day):
+    desktop = build_desktop_approval_email(drafts, approval_webhook_url, day)
+    mobile = build_mobile_approval_email(drafts, approval_webhook_url, day)
+    # One document, with mutually exclusive body layouts for Word-based Outlook.
+    match = re.search(r"<body\b[^>]*>", mobile, flags=re.I)
+    return (mobile[:match.end()] + "\n<!--[if mso]>\n" + strip_outer_html(desktop)
+            + "\n<![endif]-->\n<!--[if !mso]><!-->\n" + strip_outer_html(mobile)
+            + "\n<!--<![endif]-->\n</body></html>")
 
 # ---------------------------------------------------------------------
 # 9. MAIN
