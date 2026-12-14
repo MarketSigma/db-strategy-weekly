@@ -1659,6 +1659,32 @@ def prepare_approval_preview(article_html):
     return re.sub(pattern, impact_table, article_html, flags=re.S|re.I)
 
 
+def outlook_desktop_tables(markup):
+    """Give Word/Outlook explicit widths; leave other clients' tags intact."""
+    depth = 0
+    def replace(match):
+        nonlocal depth
+        tag = match.group(0)
+        if tag.lower().startswith('</table'):
+            depth = max(0, depth - 1)
+            return tag
+        depth += 1
+        if not re.search(r'\bwidth="100%"', tag, re.I):
+            return tag
+        # Reserve room for cell padding at each nesting level.
+        width = max(220, 440 - (depth - 1) * 40)
+        desktop = re.sub(r'\bwidth="100%"', f'width="{width}"', tag, count=1, flags=re.I)
+        desktop = re.sub(r'(?<![-\w])width\s*:\s*100%\s*;?', '', desktop, flags=re.I)
+        desktop = re.sub(r'max-width\s*:\s*[^;" ]+\s*;?', '', desktop, flags=re.I)
+        css = f'width:{width * 0.75:g}pt; table-layout:fixed; mso-table-lspace:0pt; mso-table-rspace:0pt;'
+        if re.search(r'\bstyle="', desktop, re.I):
+            desktop = re.sub(r'\bstyle="', lambda m: m.group(0) + css, desktop, count=1, flags=re.I)
+        else:
+            desktop = desktop[:-1] + f' style="{css}">'
+        return '<!--[if mso]>' + desktop + '<![endif]--><!--[if !mso]><!-->' + tag + '<!--<![endif]-->'
+    return re.sub(r'</?table\b[^>]*>', replace, markup, flags=re.I)
+
+
 def build_approval_email(drafts, approval_webhook_url):
     sections = ""
     day = qatar_day()
@@ -1670,7 +1696,7 @@ def build_approval_email(drafts, approval_webhook_url):
         geography = str(t.get("geography", ""))
         transmission_strength = str(t.get("transmission_strength", ""))
         article_html = strip_outer_html(draft["html_file_content"])
-        article_html = prepare_approval_preview(article_html)
+        article_html = outlook_desktop_tables(prepare_approval_preview(article_html))
 
         source_name = html.escape(str(t.get("source_name", "")))
         source_date = html.escape(str(t.get("source_date", "")))
@@ -1751,7 +1777,7 @@ def build_approval_email(drafts, approval_webhook_url):
 <!--[if gte mso 9]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
 <!--[if mso]><style>
  table {{mso-table-lspace:0pt; mso-table-rspace:0pt;}}
- .approval-shell {{width:360pt !important;}}
+ .approval-shell {{width:330pt !important;}}
  .body-text, .source-summary {{font-size:10pt !important;}}
 </style><![endif]-->
 <style>
@@ -1771,8 +1797,8 @@ def build_approval_email(drafts, approval_webhook_url):
 <tr>
 <td align="center" valign="top">
 
-<!--[if mso]><table role="presentation" width="480" align="center" cellpadding="0" cellspacing="0" style="width:360pt; table-layout:fixed;"><tr><td width="480" style="width:360pt;" valign="top"><![endif]-->
-<table class="approval-shell" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:620px; table-layout:fixed; background:#ffffff;">
+<!--[if mso]><table class="approval-shell" role="presentation" width="440" align="center" cellpadding="0" cellspacing="0" style="width:330pt; table-layout:fixed; background:#ffffff;"><![endif]-->
+<!--[if !mso]><!--><table class="approval-shell" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:620px; table-layout:fixed; background:#ffffff;"><!--<![endif]-->
 
 <tr>
 <td style="height:3px; font-size:0; line-height:0; background:{NAVY};">&nbsp;</td>
@@ -1805,7 +1831,6 @@ def build_approval_email(drafts, approval_webhook_url):
 </tr>
 
 </table>
-<!--[if mso]></td></tr></table><![endif]-->
 </td>
 </tr>
 </table>
