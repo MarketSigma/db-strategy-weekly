@@ -1672,9 +1672,9 @@ def outlook_desktop_tables(markup):
         if not re.search(r'\bwidth="100%"', tag, re.I):
             return tag
         # Reserve room for cell padding at each nesting level.
-        width = max(220, 440 - (depth - 1) * 40)
+        width = max(400, 600 - (depth - 1) * 24)
         desktop = re.sub(r'\bwidth="100%"', f'width="{width}"', tag, count=1, flags=re.I)
-        desktop = re.sub(r'(?<![-\w])width\s*:\s*100%\s*;?', '', desktop, flags=re.I)
+        desktop = re.sub(r'(?<![-\w])width\s*:\s*[^;" ]+\s*;?', '', desktop, flags=re.I)
         desktop = re.sub(r'max-width\s*:\s*[^;" ]+\s*;?', '', desktop, flags=re.I)
         css = f'width:{width * 0.75:g}pt; table-layout:fixed; mso-table-lspace:0pt; mso-table-rspace:0pt;'
         if re.search(r'\bstyle="', desktop, re.I):
@@ -1685,9 +1685,8 @@ def outlook_desktop_tables(markup):
     return re.sub(r'</?table\b[^>]*>', replace, markup, flags=re.I)
 
 
-def build_approval_email(drafts, approval_webhook_url):
+def build_approval_email(drafts, approval_webhook_url, day):
     sections = ""
-    day = qatar_day()
 
     for draft in drafts:
         t = draft["topic"]
@@ -1777,7 +1776,7 @@ def build_approval_email(drafts, approval_webhook_url):
 <!--[if gte mso 9]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
 <!--[if mso]><style>
  table {{mso-table-lspace:0pt; mso-table-rspace:0pt;}}
- .approval-shell {{width:330pt !important;}}
+ .approval-shell {{width:465pt !important;}}
  .body-text, .source-summary {{font-size:10pt !important;}}
 </style><![endif]-->
 <style>
@@ -1797,7 +1796,7 @@ def build_approval_email(drafts, approval_webhook_url):
 <tr>
 <td align="center" valign="top">
 
-<!--[if mso]><table class="approval-shell" role="presentation" width="440" align="center" cellpadding="0" cellspacing="0" style="width:330pt; table-layout:fixed; background:#ffffff;"><![endif]-->
+<!--[if mso]><table class="approval-shell" role="presentation" width="620" align="center" cellpadding="0" cellspacing="0" style="width:465pt; table-layout:fixed; background:#ffffff;"><![endif]-->
 <!--[if !mso]><!--><table class="approval-shell" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:620px; table-layout:fixed; background:#ffffff;"><!--<![endif]-->
 
 <tr>
@@ -1815,7 +1814,7 @@ def build_approval_email(drafts, approval_webhook_url):
   </h1>
 
   <p style="margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:{MUTED};">
-    {TODAY} · Select only one of the {len(drafts)} strongest Qatar-first strategic developments identified this cycle.
+    {datetime.date.fromisoformat(day).strftime("%d %B %Y")} · Select only one of the {len(drafts)} strongest Qatar-first strategic developments identified this cycle.
   </p>
 </td>
 </tr>
@@ -1903,6 +1902,13 @@ def main():
             "html_file_content": html_body,
         })
 
+    # One generation timestamp for all options, after article generation finishes.
+    from zoneinfo import ZoneInfo
+    generated_at = datetime.datetime.now(datetime.timezone.utc)
+    brief_day = generated_at.astimezone(ZoneInfo("Asia/Qatar")).date().isoformat()
+    for record in topics_for_json:
+        record["generated_at"] = generated_at.isoformat()
+
     with open(args.json_out, "w", encoding="utf-8") as f:
         json.dump(
             topics_for_json,
@@ -1914,6 +1920,7 @@ def main():
     approval_html = build_approval_email(
         drafts,
         approval_webhook_url,
+        brief_day,
     )
 
     with open(args.out, "w", encoding="utf-8") as f:
