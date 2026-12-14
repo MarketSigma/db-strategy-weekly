@@ -9,7 +9,7 @@ import re
 import anthropic
 from supabase import create_client
 
-client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], timeout=180.0, max_retries=1)
 
 supabase = create_client(
     os.environ["SUPABASE_URL"],
@@ -850,6 +850,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    
 
     
 
