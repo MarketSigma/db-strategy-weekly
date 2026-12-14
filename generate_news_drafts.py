@@ -1622,6 +1622,43 @@ def strip_outer_html(full_html):
     return full_html
 
 
+def prepare_approval_preview(article_html):
+    """Fluid preview only; never modify the final distribution HTML."""
+    article_html = re.sub(r'<div\b[^>]*mso-hide:all[^>]*>.*?</div>', '', article_html, flags=re.I | re.S)
+    article_html = article_html.replace('width="720"', 'width="100%"').replace('width:720px; max-width:100%', 'width:100%; max-width:100%; table-layout:fixed')
+    article_html = article_html.replace('padding:40px 20px', 'padding:0')
+    article_html = article_html.replace('44px', '16px')
+    article_html = article_html.replace('padding:26px 16px 18px 16px', 'padding:8px 16px')
+    article_html = article_html.replace('padding:32px 16px 4px 16px', 'padding:12px 16px 4px')
+    article_html = article_html.replace('font-size:35px', 'font-size:27px')
+    article_html = article_html.replace('padding:20px 24px', 'padding:12px 10px')
+    article_html = article_html.replace('padding:11px 14px', 'padding:7px 4px').replace('padding:12px 16px', 'padding:7px 4px')
+    article_html = article_html.replace('white-space:nowrap;', 'white-space:normal;')
+    article_html = article_html.replace('width="180"', 'width="120"').replace('width:180px', 'width:120px; max-width:100%')
+    # Constrain every full-width table, including the four-column impact table.
+    article_html = re.sub(r'(<table\b[^>]*width="100%"[^>]*style=")', r'\1table-layout:fixed; width:100%; ', article_html, flags=re.I)
+    article_html = re.sub(r'(<td\b[^>]*style=")', r'\1overflow-wrap:anywhere; word-wrap:break-word; ', article_html, flags=re.I)
+    # Keep the risk/opportunity panels stacked even if mobile CSS is ignored.
+    article_html = article_html.replace('width="49%"', 'width="100%"')
+    article_html = re.sub(r'</td>\s*<td width="2%" class="spacer"[^>]*>.*?</td>\s*<td width="100%"', '</td></tr><tr><td width="100%"', article_html, flags=re.S)
+    # Four columns are a common source of auto-fit shrinkage. Use a compact
+    # two-column metric/value layout on all clients, preserving every value.
+    pattern = r'(<table\b[^>]*border-collapse:collapse;[^>]*>)(.*?)(</table>)'
+    def impact_table(match):
+        rows = re.findall(r'<tr\b[^>]*>(.*?)</tr>', match.group(2), flags=re.S|re.I)
+        cells = [re.findall(r'<td\b[^>]*>(.*?)</td>', row, flags=re.S|re.I) for row in rows]
+        if not cells or any(len(row) != 4 for row in cells) or cells[0][0].strip() != 'Metric':
+            return match.group(0)
+        labels = cells[0][1:]
+        result = []
+        for row in cells[1:]:
+            result.append(f'<tr><td colspan="2" style="padding:8px 6px; background:#eef2f6; font-size:14px; font-weight:bold; word-wrap:break-word;">{row[0]}</td></tr>')
+            for label, value in zip(labels, row[1:]):
+                result.append(f'<tr><td width="44%" style="padding:5px 6px; font-size:13px; color:#526174; word-wrap:break-word;">{label}</td><td width="56%" style="padding:5px 6px; font-size:14px; color:#102c52; font-weight:bold; word-wrap:break-word;">{value}</td></tr>')
+        return match.group(1) + ''.join(result) + match.group(3) if result else match.group(0)
+    return re.sub(pattern, impact_table, article_html, flags=re.S|re.I)
+
+
 def build_approval_email(drafts, approval_webhook_url):
     sections = ""
     day = qatar_day()
@@ -1633,21 +1670,7 @@ def build_approval_email(drafts, approval_webhook_url):
         geography = str(t.get("geography", ""))
         transmission_strength = str(t.get("transmission_strength", ""))
         article_html = strip_outer_html(draft["html_file_content"])
-        # Preview only: retain all article content and branding.
-        article_html = re.sub(r'<div\b[^>]*mso-hide:all[^>]*>.*?</div>', '', article_html, flags=re.I | re.S)
-        article_html = article_html.replace('width="720"', 'width="100%"').replace('width:720px; max-width:100%', 'width:100%; max-width:680px')
-        article_html = article_html.replace('padding:40px 20px', 'padding:0')
-        article_html = article_html.replace('padding:26px 44px 18px 44px', 'padding:8px 10px')
-        article_html = article_html.replace('padding:32px 44px 4px 44px', 'padding:10px 10px 4px')
-        article_html = article_html.replace('44px', '10px')
-        article_html = article_html.replace('font-size:15px', 'font-size:17px')
-        article_html = article_html.replace('padding:11px 14px', 'padding:7px 3px').replace('padding:12px 16px', 'padding:7px 3px')
-        article_html = article_html.replace('padding:20px 24px', 'padding:12px 8px')
-        article_html = article_html.replace('width="49%"', 'width="100%"')
-        article_html = re.sub(r'</td>\s*<td width="2%" class="spacer"[^>]*>.*?</td>\s*<td width="100%"', '</td></tr><tr><td width="100%"', article_html, flags=re.S)
-        article_html = article_html.replace('white-space:nowrap;', 'white-space:normal; overflow-wrap:anywhere;').replace('width="180"', 'width="120"').replace('width:180px', 'width:120px')
-        article_html = article_html.replace('font-size:35px', 'font-size:26px')
-        article_html = article_html.replace('align="center"', 'align="center" valign="top"')
+        article_html = prepare_approval_preview(article_html)
 
         source_name = html.escape(str(t.get("source_name", "")))
         source_date = html.escape(str(t.get("source_date", "")))
@@ -1675,27 +1698,27 @@ def build_approval_email(drafts, approval_webhook_url):
     {" · " + html.escape(transmission_strength) if transmission_strength else ""}
   </p>
 
-  <h2 style="margin:0 0 14px 0; font-family:Georgia,serif; font-size:24px; line-height:1.25; color:{NAVY};">
+  <h2 style="margin:0 0 14px 0; font-family:Georgia,serif; font-size:20px; line-height:1.25; color:{NAVY};">
     {html.escape(t.get('title', ''))}
   </h2>
 
-  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.55; color:{SLATE};">
     <strong>What is new:</strong> {html.escape(t.get('what_is_new', ''))}
   </p>
 
-  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.55; color:{SLATE};">
     <strong>Rival / actor:</strong> {html.escape(t.get('named_rival_or_actor', ''))}
   </p>
 
-  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.55; color:{SLATE};">
     <strong>Revenue pool / market:</strong> {html.escape(t.get('revenue_pool', ''))}
   </p>
 
-  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 7px 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.55; color:{SLATE};">
     <strong>Doha Bank transmission:</strong> {html.escape(t.get('transmission_channel_to_doha_bank', ''))}
   </p>
 
-  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.55; color:{SLATE};">
     <strong>Strategy test:</strong> {html.escape(t.get('recommended_strategy_test', ''))}
   </p>
 
@@ -1705,12 +1728,12 @@ def build_approval_email(drafts, approval_webhook_url):
     <span dir="ltr" style="unicode-bidi:isolate; white-space:nowrap;">{source_date}</span>
   </p>
 
-  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.55; color:{SLATE};">
+  <p style="margin:0 0 12px 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.55; color:{SLATE};">
     <strong>Source excerpt:</strong> {html.escape(t.get('source_excerpt', ''))}
   </p>
 
   <a href="{approval_url}"
-     style="display:block; text-align:center; background-color:{BLUE}; color:#ffffff; text-decoration:none; padding:15px 18px; border-radius:5px; font-family:Arial,Helvetica,sans-serif; font-size:16px; font-weight:bold;">
+     style="display:block; text-align:center; background-color:{BLUE}; color:#ffffff; text-decoration:none; padding:13px 14px; border-radius:5px; font-family:Arial,Helvetica,sans-serif; font-size:14px; font-weight:bold;">
     Select article — confirm approval
   </a>
 
@@ -1728,6 +1751,7 @@ def build_approval_email(drafts, approval_webhook_url):
 <style>
 @media only screen and (max-width:620px) {{
  .container {{width:100% !important;}}
+ .body-text, .source-summary {{font-size:16px !important; line-height:1.6 !important;}}
  .cell {{font-size:13px !important; padding:7px 3px !important; overflow-wrap:anywhere;}}
  .pad {{padding-left:12px !important; padding-right:12px !important;}}
  .masthead-date {{white-space:normal !important; letter-spacing:0 !important;}}
@@ -1741,7 +1765,8 @@ def build_approval_email(drafts, approval_webhook_url):
 <tr>
 <td align="center" valign="top">
 
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:680px; background:#ffffff; border-radius:6px; overflow:hidden;">
+<!--[if mso]><table role="presentation" width="620" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%; max-width:620px; table-layout:fixed; background:#ffffff;">
 
 <tr>
 <td style="height:3px; font-size:0; line-height:0; background:{NAVY};">&nbsp;</td>
@@ -1753,7 +1778,7 @@ def build_approval_email(drafts, approval_webhook_url):
     APPROVAL REQUIRED
   </p>
 
-  <h1 style="margin:0; font-family:Georgia,serif; font-size:22px; font-weight:normal; color:{NAVY};">
+  <h1 style="margin:0; font-family:Georgia,serif; font-size:20px; font-weight:normal; color:{NAVY};">
     DB Strategy Daily — Approval
   </h1>
 
@@ -1774,6 +1799,7 @@ def build_approval_email(drafts, approval_webhook_url):
 </tr>
 
 </table>
+<!--[if mso]></td></tr></table><![endif]-->
 </td>
 </tr>
 </table>
