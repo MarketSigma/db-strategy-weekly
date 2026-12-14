@@ -2,7 +2,7 @@
 
 import os
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 import resend
 from daily_approval import qatar_day
 
@@ -127,6 +127,7 @@ def main():
         if not isinstance(result, dict) or not result.get("id"):
             raise RuntimeError("Resend did not return a message ID")
 
+        print(f"Resend accepted at {datetime.now(timezone.utc).isoformat()} | message ID: {result['id']}", flush=True)
         print(f"Sent draft approval '{subject}' to approver only")
 
     else:
@@ -137,6 +138,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    
 
     
 
