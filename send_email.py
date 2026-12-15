@@ -89,7 +89,7 @@ def main():
     approver = split_emails(approver_raw)
 
     if final_recipients:
-        to_recipients = approver if approver else [sender]
+        to_recipients = [sender]
         bcc_recipients = remove_overlap(final_recipients, to_recipients)
 
         params = {
