@@ -1772,7 +1772,7 @@ def build_mobile_approval_email(drafts, approval_webhook_url, day):
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DB Strategy Daily Approval</title>
+<title>Doha Bank Strategic Business Opportunities &amp; Risks</title>
 <!--[if gte mso 9]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
 
 <style>
@@ -1805,7 +1805,7 @@ def build_mobile_approval_email(drafts, approval_webhook_url, day):
   </p>
 
   <h1 style="margin:0; font-family:Georgia,serif; font-size:20px; font-weight:normal; color:{NAVY};">
-    DB Strategy Daily — Approval
+    Doha Bank Strategic Business Opportunities &amp; Risks
   </h1>
 
   <p style="margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:{MUTED};">
@@ -1922,7 +1922,7 @@ def build_desktop_approval_email(drafts, approval_webhook_url, day):
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DB Strategy Daily Approval</title>
+<title>Doha Bank Strategic Business Opportunities &amp; Risks</title>
 </head>
 
 <body style="margin:0; padding:0; background-color:#eef2f6; font-family:Arial,Helvetica,sans-serif;">
@@ -1944,7 +1944,7 @@ def build_desktop_approval_email(drafts, approval_webhook_url, day):
   </p>
 
   <h1 style="margin:0; font-family:Georgia,serif; font-size:30px; font-weight:normal; color:{NAVY};">
-    DB Strategy Daily — Full Article Approval
+    Doha Bank Strategic Business Opportunities &amp; Risks
   </h1>
 
   <p style="margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:{MUTED};">
@@ -2077,6 +2077,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    
 
     
 
