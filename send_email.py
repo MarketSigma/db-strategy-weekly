@@ -8,21 +8,10 @@ from daily_approval import qatar_day
 
 
 def build_subject():
-    base_subject = os.environ.get(
+    return os.environ.get(
         "DB_STRATEGY_WEEKLY_EMAIL_SUBJECT",
-        "DB Strategy Weekly Opportunities & Risks"
+        "Doha Bank Strategic Business Opportunities & Risks"
     ).strip()
-
-    today = f"{date.fromisoformat(qatar_day()):%d %B %Y}"
-
-    if "{date}" in base_subject:
-        return base_subject.replace("{date}", today).strip()
-
-    if today in base_subject:
-        return base_subject
-
-    base_subject = base_subject.rstrip(" -–—")
-    return f"{base_subject} — {today}"
 
 
 def split_emails(value):
@@ -138,6 +127,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    
 
     
 
